@@ -25,9 +25,19 @@ function searchByLocation(vehicles: Vehicle[], listings: Listing[], locationId: 
     let bestPrice: number | null; // cheapeast price at this location
     let bestListingIds: string[] | null; // which listings got the best price
 
+    // sort listings by price in cents ascending
+    listings.sort((a, b) => a.price_in_cents - b.price_in_cents);
+
+
+    const maxCapacities = listings.map((listing) => {
+        const cap1 = listing.length * Math.floor(listing.width / 10);   // orient along length
+        const cap2 = listing.width * Math.floor(listing.length / 10);   // orient along width
+        return Math.max(cap1, cap2);
+      });
+
     interface CurrentListing {
-        index: number;
-        lanesRemaining: number [];
+        index: number; // index of the listing in the listings array
+        lanesRemaining: number []; // remaining length of each lane
     }
     
     bestPrice = null;
@@ -36,7 +46,7 @@ function searchByLocation(vehicles: Vehicle[], listings: Listing[], locationId: 
     function branchSearch(
         vehicleIndex: number, // which vehicle we are trying to fit
         currentListings: CurrentListing[], // which listings are currently active
-        usedListings: Set<number>, // which listings we have used
+        usedListings: Set<number>, // which listings we have used -> cannot use a listing with two orientations
         currentListingIds: string[], // ids of the listings we are currently using
         currentPrice: number // how much we have spent so far
     ) : void {
@@ -54,6 +64,11 @@ function searchByLocation(vehicles: Vehicle[], listings: Listing[], locationId: 
 
         if(bestPrice !== null && currentPrice >= bestPrice) {
             // current price is greater than the best price, so we return -> cannot be optimal solution
+            return;
+        }
+
+        if(currentListings.length > vehicles.length) {
+            // we have more listings than vehicles, so we return -> cannot be optimal solution
             return;
         }
         
@@ -106,8 +121,8 @@ function searchByLocation(vehicles: Vehicle[], listings: Listing[], locationId: 
 
                 // orientation is vertical
                 {
-                    const lanes = Math.floor(listing.length / vehicle.length); // how many lanes across length
-                    const run = listing.width; // available width per lane
+                    const lanes = Math.floor(listing.length / vehicle.width); 
+                    const run = listing.width; // available length per lane
 
                     if(lanes > 0 && run >= vehicle.length) {
                         const lanesRemaining = new Array(lanes).fill(run);
@@ -129,6 +144,9 @@ function searchByLocation(vehicles: Vehicle[], listings: Listing[], locationId: 
         }
 
     }
+    
+
+    
     branchSearch(0, [], new Set(), [], 0);
     if (bestPrice !== null) { 
         return {
